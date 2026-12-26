@@ -86,3 +86,8 @@ test('sound comes back after leaving the app', async ({ page }) => {
   await page.locator('.card.mine').first().tap(); await page.locator('[data-act=play],[data-take]').first().tap(); await page.waitForTimeout(900);
   const [old, now] = await page.evaluate(() => (window as any).made.map((c: any) => [c.state, c.played])); expect(old[0]).toBe('closed'); expect(now[0]).toBe('running'); expect(now[1]).toBeGreaterThan(0);
 });
+test('asking for updates straight after the very first start gives the right answer', async ({ page }) => {
+  await page.goto('/'); await page.getByRole('button', { name: 'Options' }).click(); const b = page.locator('.row', { hasText: 'Check for updates' }); await b.click(); await expect(b).not.toContainText(/This version|Looking/, { timeout: 10_000 }); await expect(b).toContainText('You have the newest version.');
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; }); await page.waitForTimeout(800);
+  await page.route('**/sw.js', r => new Promise(f => setTimeout(() => f(r.continue()), 700))); await page.reload(); await page.getByRole('button', { name: 'Options' }).click(); await b.click(); await expect(b).toContainText('You have the newest version.', { timeout: 10_000 });
+});
