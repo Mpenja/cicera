@@ -65,3 +65,14 @@ for (const [name, win, width, height] of [['win', true, 393, 852], ['lose', fals
   await page.waitForTimeout(1500); await shot(page, `end-${name}-4`); await page.getByRole('button', { name: 'See the points' }).click(); await expect(end).toHaveCount(0); await page.waitForTimeout(300); await shot(page, `end-${name}-card`);
   await page.getByRole('button', { name: 'Play again' }).click(); await expect(page.locator('.points')).toHaveCount(0); expect(errors).toEqual([]);
 });
+test('a double tap plays the card and never zooms, but two fingers still can', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true })).newPage(); await page.goto('http://localhost:4173/#test');
+  await page.getByRole('button', { name: 'New game' }).tap(); await page.waitForSelector('.card.mine:not(.wait)', { timeout: 60_000 });
+  const other = () => page.evaluate(() => [...document.querySelectorAll('html, body, body *')].filter(e => getComputedStyle(e).touchAction !== 'manipulation').map(e => e.className || e.tagName));
+  expect(await other()).toEqual([]); expect(await page.locator('meta[name=viewport]').getAttribute('content')).not.toMatch(/user-scalable|maximum-scale/);
+  // a card with nothing to take, tapped twice in quick succession
+  await page.evaluate(() => { const c = (window as any).cicera, s = c.game.s; const all = s.hands.flat().concat(s.table); s.table = [12]; const rest = all.filter((x: number) => x !== 12); s.hands = [0, 1, 2, 3].map(i => rest.slice(i * 12, i * 12 + 12)); if (!s.hands[0].includes(0)) { const i = s.hands.findIndex((h: number[]) => h.includes(0)); s.hands[i][s.hands[i].indexOf(0)] = s.hands[0][0]; s.hands[0][0] = 0; } s.turn = 0; s.laid = -1; c.table(false); });
+  await page.waitForTimeout(600); const b = (await page.locator('[data-card=d1]').boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await page.touchscreen.tap(x, y); await page.waitForTimeout(110); await page.touchscreen.tap(x, y); await expect(page.locator('.card.mine')).toHaveCount(11);
+  expect(await page.evaluate(() => visualViewport!.scale)).toBe(1);
+});

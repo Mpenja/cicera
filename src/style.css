@@ -1,4 +1,6 @@
 :root { --felt:#16707f; --felt2:#0b3f4d; --ink:#14283a; --paper:#f1f5f2; --brass:#ecc15d; --red:#1f55b5; --navy:#12305f; --hot:#c8352c; --line:rgba(20,40,58,.16); color-scheme: light; }
+/* manipulation: scrolling and two-finger zoom work, but a double tap never zooms. On everything, as a phone goes by what the finger lands on. */
+*, *::before, *::after { touch-action: manipulation; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--felt2); color: var(--paper); font: 16px/1.45 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #app { position: fixed; inset: 0; display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: radial-gradient(120% 75% at 50% 42%, rgba(0,0,0,var(--dim, 0)), rgba(0,0,0,.44)), var(--cloth) center top / 384px, var(--felt2); max-width: 620px; margin: 0 auto; }
