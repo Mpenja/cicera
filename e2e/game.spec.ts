@@ -1,0 +1,51 @@
+import { expect, test, type Page } from '@playwright/test';
+const shot = (p: Page, n: string) => p.screenshot({ path: `test-results/${n}.png` });
+/** Plays a whole hand by tapping, the way a person would. */
+async function playHand(p: Page, name: string) {
+  let turns = 0, tray = false, act = false, say = false;
+  for (let i = 0; i < 6000; i++) {
+    if (await p.locator('.sheet').count()) return turns;
+    if (!say && await p.locator('.say').count()) { await p.waitForTimeout(350); if (await p.locator('.say').count()) { say = true; await shot(p, `${name}-say`); } }
+    if (await p.locator('.tray').count()) { if (!tray) { tray = true; await p.waitForTimeout(450); await shot(p, `${name}-tray`); } await p.locator('.opts button').first().click(); turns++; continue; }
+    if (await p.locator('.act').count()) { if (!act && await p.locator('[data-act=leave]').count()) { act = true; await p.waitForTimeout(450); await shot(p, `${name}-act`); } await p.locator('[data-act=play]').click(); turns++; continue; }
+    const c = p.locator('.card.mine:not(.wait)'), n = await c.count();
+    if (n) {
+      if (n === 12 || n === 7 || n === 5) { await p.waitForTimeout(450); await shot(p, `${name}-hand${n}`); }
+      // nothing in the hand may be off the screen or too small to tap
+      for (const b of await c.evaluateAll(l => l.map(e => { const r = e.getBoundingClientRect(); return [r.left, r.right, r.bottom, r.width]; }))) { const v = p.viewportSize()!; expect(b[0]).toBeGreaterThanOrEqual(0); expect(b[1]).toBeLessThanOrEqual(v.width); expect(b[2]).toBeLessThanOrEqual(v.height); expect(b[3]).toBeGreaterThan(38); }
+      await c.nth(i % n).click({ timeout: 1500 }).catch(() => {}); await p.waitForTimeout(60);
+      // whatever is offered must really be on top, not under the lifted card
+      for (const ok of await p.locator('.act button, .opts button:first-child, .tray header button').evaluateAll(async l => { await new Promise(r => setTimeout(r, 480)); return l.filter(e => e.isConnected).map(e => { const r = e.getBoundingClientRect(); return [[.1, .5], [.9, .5], [.5, .1], [.5, .9]].every(([a, b]) => e.contains(document.elementFromPoint(r.left + r.width * a!, r.top + r.height * b!))); }); })) expect(ok).toBe(true);
+    }
+    await p.waitForTimeout(60);
+  }
+  throw new Error('hand never ended');
+}
+for (const [name, width, height] of [['iphone', 393, 852], ['safari', 390, 664], ['small', 360, 600]] as const) test(`a whole hand on ${name}`, async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(String(e))); page.on('response', r => { if (r.status() >= 400) errors.push(r.url()); });
+  await page.setViewportSize({ width, height }); await page.goto('/'); await page.waitForTimeout(600); await shot(page, `${name}-home`);
+  for (const s of ['Card backs', 'Options', 'How to play', 'Credits']) { await page.getByRole('button', { name: s }).click(); await page.waitForTimeout(400); await shot(page, `${name}-${s.replace(/ /g, '')}`); expect(await page.evaluate(() => document.querySelector('.sheet')!.scrollWidth <= innerWidth)).toBe(true); if (s === 'Options') await page.getByRole('switch', { name: /Faster/ }).click(); await page.getByRole('button', { name: 'Done' }).click(); }
+  await page.getByRole('button', { name: 'New game' }).click();
+  expect(await playHand(page, name)).toBe(12); await page.waitForTimeout(300); await shot(page, `${name}-score`);
+  for (const b of await page.locator('.ex button').all()) { await b.click(); await expect(page.locator('.excard')).toBeVisible(); if (await b.textContent() === 'Spade') { await page.waitForTimeout(250); await shot(page, `${name}-explain`); } await page.getByRole('button', { name: 'Got it' }).click(); }
+  await page.locator('[data-next]').click(); await page.waitForSelector('.card.mine:not(.wait)', { timeout: 60_000 });
+  // closed in the middle of a hand, it carries on where it was
+  const before = await page.evaluate(() => localStorage.getItem('cicera:game')); await page.reload(); await page.getByRole('button', { name: /Continue/ }).click(); await page.waitForSelector('.card.mine:not(.wait)');
+  expect(await page.evaluate(() => localStorage.getItem('cicera:game'))).toBe(before); expect(errors).toEqual([]);
+});
+test('six at a time, 12 backs, and a crowded table', async ({ page }) => {
+  await page.goto('/#test'); await page.getByRole('button', { name: 'Card backs' }).click(); await expect(page.locator('[data-id]')).toHaveCount(12); await page.locator('[data-id=mosaico]').click(); await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Options' }).click(); await page.getByRole('button', { name: '6, then 6 more' }).click(); await page.getByRole('switch', { name: /Faster/ }).click(); await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'New game' }).click(); await page.waitForSelector('.card.mine:not(.wait)', { timeout: 60_000 }); await expect(page.locator('.card.mine')).toHaveCount(6); await page.waitForTimeout(500); await shot(page, 'six');
+  expect(await playHand(page, 'six')).toBe(12);
+  await page.evaluate(() => { const c = (window as any).cicera, s = c.game.s; s.phase = 'play'; s.turn = 0; s.stock = []; s.bonus.forEach((b: any) => b.scua = 2); s.table = [0, 1, 2, 3, 13, 14, 15, 16, 26, 27, 28, 29, 39, 40, 41, 42, 10, 24]; s.hands = [[9, 8, 4, 5, 6, 7, 22, 21], [11, 12], [23, 25], [30, 31]]; s.piles = [[], []]; c.game.result = null; c.table(false); });
+  await page.waitForTimeout(700); await shot(page, 'crowded'); await page.locator('[data-card=d10]').click(); await page.waitForTimeout(400); await shot(page, 'crowded-tray');
+});
+test('works offline', async ({ page, context }) => {
+  await page.goto('/'); await page.evaluate(async () => { await navigator.serviceWorker.ready; }); await context.setOffline(true); await page.reload(); await page.getByRole('button', { name: 'New game' }).click(); await page.waitForSelector('.card.mine:not(.wait)', { timeout: 60_000 });
+  expect(await page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('.card img')].filter(i => i.naturalWidth > 0).length)).toBe(52);
+});
+test('a saved back that no longer exists falls back to the first', async ({ page }) => {
+  await page.goto('/'); await page.evaluate(() => localStorage.setItem('cicera:settings', JSON.stringify({ back: 'corsa' }))); await page.reload();
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--back'))).toContain('stemma'); await page.getByRole('button', { name: 'Card backs' }).click(); await expect(page.locator('[data-id=stemma]')).toHaveAttribute('aria-pressed', 'true'); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/backs-page.png', fullPage: true });
+});
