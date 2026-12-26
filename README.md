@@ -1,6 +1,6 @@
 # Cicera
 
-**Play:** open https://mpenja.github.io/cicera/ in Safari, tap Share, then Add to Home Screen.
+**Install:** open https://mpenja.github.io/cicera/ in Safari, tap Share, then Add to Home Screen.
 
 The card game of Brescia: you and a computer partner against two opponents. A sister of [Cirulla](https://github.com/Mpenja/cirulla). Works offline from the home screen.
 
