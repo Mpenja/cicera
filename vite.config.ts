@@ -11,7 +11,7 @@ export default defineConfig({
     registerType: 'autoUpdate', injectRegister: 'auto',
     manifest: {
       name: 'Cicera', short_name: 'Cicera', description: 'The card game of Brescia, offline.',
-      start_url: base, scope: base, display: 'standalone', orientation: 'portrait', background_color: '#17463a', theme_color: '#17463a',
+      start_url: base, scope: base, display: 'standalone', orientation: 'portrait', background_color: '#0b3f4d', theme_color: '#0b3f4d',
       icons: [{ src: `${base}icons/cicera-192.png`, sizes: '192x192', type: 'image/png' }, { src: `${base}icons/cicera-512.png`, sizes: '512x512', type: 'image/png' }, { src: `${base}icons/cicera-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
     },
     workbox: { globPatterns: ['**/*.{js,css,html,png,webp,woff2,webmanifest,wav}'], navigateFallback: `${base}index.html` },

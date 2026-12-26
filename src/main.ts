@@ -1,6 +1,6 @@
-import '@fontsource/bodoni-moda/600.css'; import '@fontsource/bodoni-moda/600-italic.css';
-import '@fontsource/cinzel-decorative/latin-900.css';
-import '@fontsource/molle/latin-400-italic.css';
+import '@fontsource/almendra/latin-700.css';
+import '@fontsource/berkshire-swash/latin-400.css';
+import '@fontsource/uncial-antiqua/latin-400.css';
 import './style.css';
 import { choose, type Level } from './ai';
 import { BACKS, backUrl } from './backs';
@@ -13,7 +13,7 @@ interface Saved { s: State; opening: boolean; result: { sc: [SideScore, SideScor
 const load = <T,>(k: string): T | null => { try { return JSON.parse(localStorage.getItem(k) ?? 'null') as T; } catch { return null; } };
 const store = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: play on without saving */ } };
 const got = load<Partial<Settings>>('cicera:settings') ?? {};
-const set: Settings = { back: 'stemma', level: 'hard', sound: true, table: 'verde', fast: false, ...got, rules: { ...DEFAULT_RULES, ...got.rules } };
+const set: Settings = { back: 'stemma', level: 'hard', sound: true, table: 'lago', fast: false, ...got, rules: { ...DEFAULT_RULES, ...got.rules } };
 const app = document.getElementById('app')!;
 let game: Saved | null = load<Saved>('cicera:game');
 let run = 0;            // changes whenever the table is left, so old animations stop
@@ -48,9 +48,7 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, set.fast ? ms 
 const img = (c: Card) => h('img', { src: `${import.meta.env.BASE_URL}cards/${cardId(c)}.webp`, alt: cap(nameOf(c)), draggable: 'false' });
 
 // ───────── home ─────────
-const PIPS = {
-  d: 'M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2ZM12 5.500L13.700 9L17.300 7.300L15.600 10.800L19 12L15.600 13.500L17.300 17L13.700 15.300L12 19L10.300 15.300L6.700 17L8.400 13.500L5 12L8.400 10.800L6.700 7.300L10.300 9Z',
-};
+const PIP = 'M12 1L14.200 8.300L21 5.500L16.600 11.300L23 12L16.600 12.700L21 18.500L14.200 15.700L12 23L9.800 15.700L3 18.500L7.400 12.700L1 12L7.400 11.300L3 5.500L9.800 8.300Z';
 const ICONS = {
   backs: '<rect x="3.5" y="6" width="9" height="15" rx="1.6" transform="rotate(-10 8 13)"/><rect x="11" y="4" width="9" height="15" rx="1.600" transform="rotate(8 15 12)" fill="var(--tile)"/>',
   options: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>',
@@ -63,9 +61,9 @@ function title(): HTMLElement {
   const word = (dy: number, attr: string) => `<text x="180" y="${82 + dy}" text-anchor="middle" ${attr}>CICERA</text>`;
   return h('h1', { class: 'mark', 'aria-label': 'Cicera' }, svg('0 0 360 168', `
     <defs><linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset=".15" stop-color="#fff3c9"/><stop offset=".6" stop-color="#e4b554"/><stop offset="1" stop-color="#b98327"/></linearGradient></defs>
-    <g class="word">${word(6, 'fill="#06180f" opacity=".45"')}${word(2.5, 'fill="#0f2857"')}${word(0, 'fill="url(#gold)"')}</g>
-    <g stroke="#0c1f45" stroke-width="1.600" stroke-linejoin="round"><path d="M72 128L40 136L52 142L44 154L84 148zM288 128L320 136L308 142L316 154L276 148z" fill="#16397c"/><path d="M64 116H296V145H64z" fill="#2458b3"/></g>
-    <text class="motto" x="180" y="137" text-anchor="middle" fill="#fdf6e0">Leonessa d'Italia</text>`));
+    <g class="word">${word(6, 'fill="#04141c" opacity=".5"')}${word(2.5, 'fill="#8f1f1c"')}${word(0, 'fill="url(#gold)"')}</g>
+    <g stroke="#5a1210" stroke-width="1.600" stroke-linejoin="round"><path d="M72 128L40 136L52 142L44 154L84 148zM288 128L320 136L308 142L316 154L276 148z" fill="#8f1f1c"/><path d="M64 116H296V145H64z" fill="#c8352c"/></g>
+    <text class="motto" x="180" y="137" text-anchor="middle" fill="#fdf6e0">Leonessa d’Italia</text>`));
 }
 function home() {
   run++; screen = 'home'; app.replaceChildren();
@@ -80,11 +78,11 @@ function home() {
     h('nav', { class: 'tiles' }, tile('Card backs', ICONS.backs, backs), tile('Options', ICONS.options, options), tile('How to play', ICONS.rules, rules), tile('Credits', ICONS.credits, credits)))));
 }
 function plaque(text: string, note: string, on: () => void, quiet = false) {
-  const pip = () => svg('0 0 24 24', `<path d="${PIPS.d}" fill="currentColor" fill-rule="evenodd"/>`, 'pip');
+  const pip = () => svg('0 0 24 24', `<path d="${PIP}" fill="currentColor"/>`, 'pip');
   const b = h('button', { class: `plaque${quiet ? ' quiet' : ''}`, on });
   b.append(pip(), h('span', {}, h('b', { class: 'serif' }, text), note ? h('small', {}, note) : null), pip()); return b;
 }
-const tile = (text: string, icon: string, on: () => void) => { const b = h('button', { on }); b.append(svg('0 0 24 24', `<g fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round">${icon}</g>`), text); return b; };
+const tile = (text: string, icon: string, on: () => void) => { const b = h('button', { on }); b.append(h('i', {}, svg('0 0 24 24', `<g fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round">${icon}</g>`)), text); return b; };
 function seg<T>(label: string, opts: [string, T][], cur: T, pick: (v: T) => void) {
   const box = h('div', { class: 'seg', role: 'group', 'aria-label': label });
   opts.forEach(([text, v]) => box.append(h('button', { 'aria-pressed': v === cur, on: () => { pick(v); apply(); [...box.children].forEach((c, i) => c.setAttribute('aria-pressed', String(opts[i]![1] === v))); } }, text)));
@@ -143,7 +141,7 @@ function credits() {
   sheet('Credits', H('Cards'), P('Bresciane cards by Dal Negro of Treviso, from the Italian-decks collection by mhamilt, listed there as GPL-3.0. Squared up and evened out for this game. The design belongs to its maker.'), links(['Italian-decks', 'https://github.com/mhamilt/Italian-decks']),
     H('Card backs, tables and sounds'), P('Made for this game and its sister, Cirulla. The cards and the shuffle were recorded at a real card table.'),
     H('Rules'), P('Based on the page at pagat.com, from a contribution by Virgilio Ferrari. Some Brescian card names come from Wikipedia.'), links(['pagat.com', 'https://www.pagat.com/fishing/cicera.html'], ['Wikipedia', 'https://en.wikipedia.org/wiki/Cicera']),
-    H('Typefaces'), P('Bodoni Moda, Cinzel Decorative and Molle, SIL Open Font License.'));
+    H('Typefaces'), P('Uncial Antiqua, Berkshire Swash and Almendra, SIL Open Font License.'));
 }
 
 // ───────── table ─────────
@@ -233,9 +231,9 @@ function badge(side: 0 | 1, x: number, y: number) {
   if (!b) { b = h('div', { class: `tag b${side}` }); board.append(b); }
   b.replaceChildren(...(n ? [h('em', { title: 'Points won in play this hand' }, `+${n}`)] : [])); b.style.left = `${x}px`; b.style.top = `${y}px`;
 }
-/** The gold ribbon for the big moments. It carries its own background, so it reads over the cards. */
+/** The red ribbon for the big moments. It carries its own background, so it reads over the cards. */
 let ribbons = 0;
-const ribbon = (text: string) => { const id = `say${ribbons++}`; return svg('0 0 390 112', `<defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f9e08f"/><stop offset="1" stop-color="#d3a13e"/></linearGradient></defs><path d="M6 38l54-8v64l-54 8l20-33zM384 38l-54-8v64l54 8l-20-33z" fill="#a8741f"/><path d="M40 18q155-22 310 0v70q-155-22-310 0z" fill="url(#${id}g)" stroke="#7a4a12" stroke-width="2"/><path id="${id}" d="M40 74q155-22 310 0" fill="none"/><text text-anchor="middle"${text.length > 9 ? ' style="font-size:44px"' : ''}><textPath href="#${id}" startOffset="50%">${text}</textPath></text>`); };
+const ribbon = (text: string) => { const id = `say${ribbons++}`; return svg('0 0 390 112', `<defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#df4a3b"/><stop offset="1" stop-color="#a92823"/></linearGradient></defs><path d="M4 40l58-10v62l-58 10l18-32zM386 40l-58-10v62l58 10l-18-32z" fill="#7d1a18" stroke="#e8bd5c" stroke-width="2"/><path d="M38 20q157-24 314 0l12 36l-12 34q-157-24-314 0l-12-34z" fill="url(#${id}g)" stroke="#f0c766" stroke-width="3.500" stroke-linejoin="round"/><path d="M46 28q149-22 298 0M46 80.500q149-22 298 0" fill="none" stroke="#f0c766" stroke-width="1.200"/><path id="${id}" d="M40 74q155-22 310 0" fill="none"/><text text-anchor="middle"${text.length > 9 ? ' style="font-size:44px"' : ''}><textPath href="#${id}" startOffset="50%">${text}</textPath></text>`); };
 async function say(big: string[], small = '', ms = 1350) { const e = h('div', { class: 'say', role: 'status', 'aria-label': `${big.join(' ')} ${small}` }, ...big.map(ribbon) as unknown as Node[], small ? h('span', {}, small) : null); e.style.animationDuration = `${(set.fast ? ms * 0.5 : ms) + 100}ms`; board.append(e); await wait(ms); e.remove(); }
 
 const STEP = 42;
@@ -323,7 +321,7 @@ function results() {
     return h('tr', { class: 'ex', on: () => explainer(name, what, explain()) }, h('td', {}, h('button', { 'aria-label': `${name}: explain` }, name), h('small', {}, what)), td(x, dx), td(y, dy));
   };
   const prize = (c: Card, name: string, text: string, x: number, y: number) => row(name, cap(`the ${nameOf(c)}`), x, y, () => [P(text), minis([c]), P(`Taken this hand by: ${x ? SIDES[0] : SIDES[1]}`)]);
-  app.append(h('section', { class: 'sheet points', role: 'dialog', 'aria-label': 'Score card' }, h('header', {}, h('h1', { class: 'serif' }, winner < 0 ? `Hand ${s.handNo}` : winner === 0 ? 'You two win!' : 'They win')),
+  app.append(h('section', { class: 'sheet points', role: 'dialog', 'aria-label': 'Score card' }, h('header', {}, h('h1', { class: 'serif' }, winner < 0 ? `${['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth', 'Eleventh', 'Twelfth'][s.handNo - 1] ?? 'Another'} hand` : winner === 0 ? 'You two win!' : 'They win')),
     h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, ''), ...SIDES.map(x => h('th', {}, x)))), h('tbody', {},
       ...ORDER.map(k => row(BONUS[k].name, BONUS[k].what, a[k], b[k], () => [P(BONUS[k].long)])),
       row('Carte', 'Most cards', a.cardsPt, b.cardsPt, () => [P('Two points for taking more than half the deck: 27 cards or more. At 26 each, nobody scores.'), ...both(i => h('span', {}, `${[a, b][i]!.cards} cards`))], a.cards, b.cards),
