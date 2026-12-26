@@ -76,3 +76,13 @@ test('a double tap plays the card and never zooms, but two fingers still can', a
   await page.touchscreen.tap(x, y); await page.waitForTimeout(110); await page.touchscreen.tap(x, y); await expect(page.locator('.card.mine')).toHaveCount(11);
   expect(await page.evaluate(() => visualViewport!.scale)).toBe(1);
 });
+test('sound comes back after leaving the app', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as any, R = window.AudioContext; w.made = []; w.AudioContext = class extends R { played = 0; constructor() { super(); w.made.push(this); } createBufferSource() { this.played++; return super.createBufferSource(); } };
+    let v = 'visible'; Object.defineProperty(document, 'visibilityState', { get: () => v }); w.vis = (x: string) => { v = x; document.dispatchEvent(new Event('visibilitychange')); };
+  });
+  await page.goto('/#test'); await page.getByRole('button', { name: 'New game' }).tap(); await page.waitForSelector('.card.mine:not(.wait)', { timeout: 60_000 });
+  await page.evaluate(() => { (window as any).vis('hidden'); (window as any).vis('visible'); });
+  await page.locator('.card.mine').first().tap(); await page.locator('[data-act=play],[data-take]').first().tap(); await page.waitForTimeout(900);
+  const [old, now] = await page.evaluate(() => (window as any).made.map((c: any) => [c.state, c.played])); expect(old[0]).toBe('closed'); expect(now[0]).toBe('running'); expect(now[1]).toBeGreaterThan(0);
+});

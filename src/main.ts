@@ -7,6 +7,7 @@ import { BACKS, backUrl } from './backs';
 import { ENDING_MS, drop, macc } from './ending';
 import { DEFAULT_RULES, DES, FANT, MATA, captures, card, cardId, finishHand, isSword, newMatch, play, rank, scoreHand, sideOf, startHand, suitIx, type Bonus, type Card, type Rules, type SideScore, type State } from './engine';
 import { setSound, sfx, unlock } from './sound';
+import { BUILT, check, keepFresh, renew, wasAtTable } from './update';
 import { TABLES, tableById, tableUrl, type TableId } from './tables';
 
 interface Settings { back: string; level: Level; rules: Rules; sound: boolean; table: TableId; fast: boolean }
@@ -67,6 +68,7 @@ function title(): HTMLElement {
     <text class="motto" x="180" y="137" text-anchor="middle" fill="#fdf6e0">Leonessa d’Italia</text>`));
 }
 function home() {
+  if (renew()) return;
   run++; screen = 'home'; app.replaceChildren();
   const fan = h('div', { class: 'fan' });
   ['b1', 'd2', 'c11', 's3', 'c1'].forEach((id, i) => { const e = img(card(id)); e.style.transform = `translateX(-50%) rotate(${(i - 2) * 14}deg)`; fan.append(e); });
@@ -111,12 +113,19 @@ function toggle(label: string, note: string, cur: boolean, f: (v: boolean) => vo
   const b = h('button', { class: 'row', role: 'switch', 'aria-checked': cur, on: () => { cur = !cur; b.setAttribute('aria-checked', String(cur)); f(cur); apply(); } }, h('span', {}, label, h('small', {}, note)), h('span', { class: 'sw' }));
   return b;
 }
+/** Which version this is, and a way to ask for a newer one. */
+function version() {
+  const says = h('small', { 'aria-live': 'polite' }, `This version: ${BUILT.toLocaleString('en-US', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}`);
+  const b = h('button', { class: 'row', on: async () => { says.textContent = 'Looking for a newer version'; const c = await check(); says.textContent = c === 'latest' ? 'You have the newest version.' : c === 'offline' ? 'Couldn\'t check. Are you online?' : 'Getting the new version. It opens by itself.'; } }, h('span', {}, 'Check for updates', says));
+  return b;
+}
 function options() {
   sheet('Options', H('Table'), picker('cloths', 'Table', TABLES, () => set.table, id => { set.table = id as TableId; }, id => h('span', { class: 'cloth', style: `background-image:url("${tableUrl(id)}")` }, img(card('c11')), img(card('s2')))),
     H('Play'), toggle('Sound', 'Cards and bonus points', set.sound, v => { set.sound = v; unlock(); }), toggle('Faster play', 'Shorter pauses between turns', set.fast, v => { set.fast = v; }),
     H('House rules'), P('These apply from your next new game.'),
     h('p', { class: 'lab' }, 'Cards in hand'), seg('Cards in hand', [['All 12', false], ['6, then 6 more', true]], set.rules.six, v => { set.rules.six = v; }),
-    h('p', { class: 'lab' }, 'Points to win'), seg('Points to win', [31, 51, 101].map(v => [String(v), v] as [string, number]), set.rules.target, v => { set.rules.target = v; }));
+    h('p', { class: 'lab' }, 'Points to win'), seg('Points to win', [31, 51, 101].map(v => [String(v), v] as [string, number]), set.rules.target, v => { set.rules.target = v; }),
+    H('Updates'), version());
 }
 const BONUS: Record<Bonus, { name: string; what: string; long: string }> = {
   scua: { name: 'Scùa', what: 'Clearing the table', long: 'One point each time a capture leaves the table empty. Picking up the leftovers at the end of the hand doesn\'t count.' },
@@ -361,4 +370,8 @@ function explainer(name: string, what: string, body: Kid[]) {
 addEventListener('resize', () => { if (screen === 'table') layout(); });
 addEventListener('keydown', ev => { const el = ev.target as HTMLElement; if ((ev.key === 'Enter' || ev.key === ' ') && el.classList?.contains('card')) { ev.preventDefault(); tap(card(el.dataset.card!)); } });
 if (location.hash === '#test') (window as unknown as { cicera: unknown }).cicera = { get game() { return game; }, set game(g) { game = g; }, table, set, home };
-apply(); home(); document.body.dataset.ready = '1';
+apply();
+// a new version may take over on the title screen, or when checking in Options; at the table it waits until you leave or come back
+keepFresh(() => screen === 'home' && !app.querySelector('.sheet:not([aria-label=Options])'), () => screen === 'table');
+if (wasAtTable() && game) table(false); else home();
+document.body.dataset.ready = '1';
