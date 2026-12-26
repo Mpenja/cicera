@@ -49,3 +49,19 @@ test('a saved back that no longer exists falls back to the first', async ({ page
   await page.goto('/'); await page.evaluate(() => localStorage.setItem('cicera:settings', JSON.stringify({ back: 'corsa' }))); await page.reload();
   expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--back'))).toContain('stemma'); await page.getByRole('button', { name: 'Card backs' }).click(); await expect(page.locator('[data-id=stemma]')).toHaveAttribute('aria-pressed', 'true'); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/backs-page.png', fullPage: true });
 });
+for (const [name, win, width, height] of [['win', true, 393, 852], ['lose', false, 393, 852], ['win-small', true, 360, 600], ['lose-small', false, 360, 600]] as const) test(`the end of a game: ${name}`, async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(String(e)));
+  await page.setViewportSize({ width, height }); await page.goto('/#test'); await page.getByRole('button', { name: 'New game' }).click(); await page.waitForSelector('.card.mine:not(.wait)', { timeout: 60_000 });
+  // one card left to play, with a score that ends the game
+  await page.evaluate(win => {
+    const c = (window as any).cicera, s = c.game.s, rest = [...Array(52).keys()].filter(x => x !== 50 && x !== 24); c.home();
+    s.dealer = 3; s.turn = 0; s.laid = -1; s.table = [24]; s.hands = [[50], [], [], []]; s.stock = []; s.piles = win ? [rest, []] : [[], rest]; s.totals = win ? [44, 30] : [30, 44]; s.lastTaker = win ? 0 : 1; s.phase = 'play'; c.table(false);
+  }, win);
+  await page.waitForTimeout(600); await page.locator('.card.mine').first().click(); const play = page.locator('[data-act=play]'); await play.click();
+  const end = page.locator('.ending'); await expect(end).toBeVisible({ timeout: 12_000 });
+  for (let i = 0; i < 6; i++) { await page.mouse.click(width / 2, height * (0.1 + i * 0.16)); await page.waitForTimeout(80); } // hasty taps
+  await expect(end).toBeVisible(); await expect(page.locator('.points')).toHaveCount(0); await expect(end).toHaveAttribute('aria-label', win ? /^Avete vinto!/ : /^Avete perso!/);
+  for (const k of [1, 2, 3]) { await page.waitForTimeout(k === 1 ? 350 : 1050); await shot(page, `end-${name}-${k}`); }
+  await page.waitForTimeout(1500); await shot(page, `end-${name}-4`); await page.getByRole('button', { name: 'See the points' }).click(); await expect(end).toHaveCount(0); await page.waitForTimeout(300); await shot(page, `end-${name}-card`);
+  await page.getByRole('button', { name: 'Play again' }).click(); await expect(page.locator('.points')).toHaveCount(0); expect(errors).toEqual([]);
+});

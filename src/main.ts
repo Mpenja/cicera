@@ -4,6 +4,7 @@ import '@fontsource/uncial-antiqua/latin-400.css';
 import './style.css';
 import { choose, type Level } from './ai';
 import { BACKS, backUrl } from './backs';
+import { ENDING_MS, drop, macc } from './ending';
 import { DEFAULT_RULES, DES, FANT, MATA, captures, card, cardId, finishHand, isSword, newMatch, play, rank, scoreHand, sideOf, startHand, suitIx, type Bonus, type Card, type Rules, type SideScore, type State } from './engine';
 import { setSound, sfx, unlock } from './sound';
 import { TABLES, tableById, tableUrl, type TableId } from './tables';
@@ -309,7 +310,19 @@ function tap(c: Card) {
 async function endHand() {
   const me = run, s = game!.s; busy = true; layout();
   const sc = scoreHand(s), winner = finishHand(s); game!.result = { sc, winner }; save(); await wait(500);
+  if (winner >= 0 && me === run) await ending(winner === 0);
   if (me === run) results();
+}
+/** The whole game is over: this fills the screen, and only its own button leads on to the score card. */
+function ending(win: boolean) {
+  const s = game!.s, big = win ? 'Avete vinto!' : 'Avete perso!';
+  return new Promise<void>(done => {
+    const go = h('button', { class: 'go-on', disabled: '', on: () => { box.remove(); done(); } }, 'See the points') as HTMLButtonElement;
+    const rib = h('div', { class: 'rib' }); rib.append(ribbon(big)); const pts = h('div', { class: 'pts' }, ...([0, 1] as const).map(i => h('span', {}, SIDES[i]!, h('b', {}, String(s.totals[i])))));
+    const box = h('section', { class: `ending ${win ? 'win' : 'lose'}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': `${big} ${win ? 'You two win' : 'They win'}, ${s.totals[0]} to ${s.totals[1]}` });
+    app.append(box); macc(box, win); box.append(rib, pts, go); drop(rib, pts, win);
+    setTimeout(() => { go.disabled = false; go.focus({ preventScroll: true }); }, ENDING_MS);
+  });
 }
 function results() {
   const s = game!.s, { sc: [a, b], winner } = game!.result!;
@@ -330,7 +343,7 @@ function results() {
       prize(MATA, 'La Mata', 'One point for the 2 of swords, on top of any napula.', a.mata, b.mata), prize(DES, 'Dés Bèl', 'One point for the "beautiful ten".', a.des, b.des), prize(FANT, 'Fànt Cagnì', 'One point for the jack with the little dog. He is also called San Rocc, after the saint who is always shown with one.', a.fant, b.fant),
       h('tr', { class: 'sum' }, h('td', {}, 'Total'), h('td', {}, String(a.total)), h('td', {}, String(b.total))))),
     h('div', { class: 'race' }, ...SIDES.flatMap((n, i) => { const t = s.totals[i as 0 | 1], bar = h('i'); bar.style.width = `${Math.min(100, t / s.rules.target * 100)}%`; return [h('div', {}, h('span', { style: 'all:unset' }, n), h('span', { style: 'all:unset' }, `${t} / ${s.rules.target}`)), h('span', { class: i ? 'them' : '' }, bar)]; })),
-    h('button', { class: 'big', 'data-next': '1', on: () => {
+    h('button', { class: winner < 0 ? 'big' : 'big again', 'data-next': '1', on: () => {
       unlock(); game!.result = null;
       if (winner < 0) startHand(s, Math.random); else game = { s: newMatch(set.rules, Math.random), opening: true, result: null, level: set.level };
       game!.opening = true; save(); table(true);

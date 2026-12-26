@@ -45,7 +45,13 @@ export const sfx = {
   /** The table swept clean, then the chime. */
   scopa() { if (on()) { clip('sweep'); chime(0.12); } },
   chime() { if (on()) chime(0); },
+  /** The big bell, struck at each of these times (seconds from now). */
+  bells(at: number[]) { if (on()) at.forEach((t, i) => bell(t, i % 2 ? 392 : 440, 0.2 * (1 - i * 0.1))); },
+  /** One bad stroke: a dull, cracked clank. */
+  crack(at: number) { if (on()) { noise(at, 0.16, 900, 0.7); for (const [f, l, v] of [[147, 0.9, 0.2], [209, 0.6, 0.15], [331, 0.35, 0.12], [553, 0.2, 0.1]] as const) tone(at, f, f * 0.97, l, v, 'triangle'); tone(at + 1.1, 196, 98, 1.1, 0.12, 'triangle'); } },
   /** Says whether it is heard, so that the deal can wait for it. */
   shuffle() { return on() && clip('shuffle'); },
 };
 function chime(at: number) { [523, 659, 784].forEach((f, i) => tone(at + i * 0.09, f, f, 0.35, 0.16, 'triangle')); }
+/** A bell is a set of tones that don't quite agree, the high ones dying first. */
+function bell(at: number, f: number, v: number) { for (const [k, l, w] of [[0.5, 2.6, 0.5], [1, 2, 0.9], [1.19, 1.5, 0.6], [1.5, 1.1, 0.35], [2, 1.2, 0.6], [2.74, 0.6, 0.3], [4.1, 0.3, 0.2]] as const) tone(at, f * k, f * k, l, v * w); noise(at, 0.04, 3200, v); }
